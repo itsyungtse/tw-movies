@@ -2,6 +2,27 @@ const RATING_LABELS = { G: '普遍級', P: '保護級', F2: '輔12級', F5: '輔
 const WEEKDAYS = ['日', '一', '二', '三', '四', '五', '六'];
 const ALL_REGIONS = '全部地區';
 const DATA_REFRESH_MINUTES = 10;
+const MAX_DEGREES_FROM_NEAREST_REGION = 1;
+const REGION_CENTERS = {
+  基隆: [25.128, 121.741],
+  台北: [25.045, 121.515],
+  桃園: [24.993, 121.301],
+  新竹: [24.804, 120.972],
+  苗栗: [24.560, 120.821],
+  台中: [24.148, 120.674],
+  彰化: [24.081, 120.538],
+  雲林: [23.709, 120.431],
+  南投: [23.910, 120.684],
+  嘉義: [23.480, 120.449],
+  台南: [22.992, 120.185],
+  高雄: [22.627, 120.301],
+  宜蘭: [24.757, 121.753],
+  花蓮: [23.977, 121.604],
+  台東: [22.756, 121.144],
+  屏東: [22.672, 120.488],
+  澎湖: [23.570, 119.579],
+  金門: [24.432, 118.318],
+};
 
 const elements = {
   updated: document.getElementById('updated'),
@@ -21,8 +42,14 @@ const elements = {
   showtimeFilters: document.getElementById('showtime-filters'),
   dateChips: document.getElementById('date-chips'),
   regionSelect: document.getElementById('region-select'),
+  regionNote: document.getElementById('region-note'),
   theaterList: document.getElementById('theater-list'),
+  homeRegion: document.getElementById('home-region'),
+  locateButton: document.getElementById('locate-button'),
+  locateStatus: document.getElementById('locate-status'),
 };
+
+const savedRegion = readSavedRegion();
 
 const state = {
   catalog: null,
@@ -31,14 +58,14 @@ const state = {
   openMovie: null,
   showtimes: [],
   selectedDate: null,
-  selectedRegion: readSavedRegion(),
+  selectedRegion: savedRegion ?? ALL_REGIONS,
 };
 
 function readSavedRegion() {
   try {
-    return localStorage.getItem('region') ?? ALL_REGIONS;
+    return localStorage.getItem('region');
   } catch {
-    return ALL_REGIONS;
+    return null;
   }
 }
 
@@ -46,6 +73,44 @@ function saveRegion(region) {
   try {
     localStorage.setItem('region', region);
   } catch {}
+}
+
+function setRegion(region) {
+  state.selectedRegion = region;
+  saveRegion(region);
+  elements.homeRegion.value = region;
+  if (elements.dialog.open && state.showtimes.length > 0) renderShowtimes();
+}
+
+function nearestRegion(latitude, longitude) {
+  const distances = Object.entries(REGION_CENTERS).map(([region, [regionLatitude, regionLongitude]]) => {
+    const latitudeDegrees = latitude - regionLatitude;
+    const longitudeDegrees = (longitude - regionLongitude) * Math.cos((latitude * Math.PI) / 180);
+    return { region, degrees: Math.hypot(latitudeDegrees, longitudeDegrees) };
+  });
+  const nearest = distances.reduce((closest, candidate) => (candidate.degrees < closest.degrees ? candidate : closest));
+  return nearest.degrees <= MAX_DEGREES_FROM_NEAREST_REGION ? nearest.region : null;
+}
+
+function locateUser() {
+  if (!navigator.geolocation) {
+    elements.locateStatus.textContent = '這個瀏覽器不支援定位，請手動選地區';
+    return;
+  }
+  elements.locateStatus.textContent = '定位中…';
+  navigator.geolocation.getCurrentPosition(
+    ({ coords }) => {
+      const region = nearestRegion(coords.latitude, coords.longitude);
+      if (!region) {
+        elements.locateStatus.textContent = '你目前不在台灣，請手動選地區';
+        return;
+      }
+      setRegion(region);
+      elements.locateStatus.textContent = `已依你的位置設為${region}`;
+    },
+    () => { elements.locateStatus.textContent = '沒有取得位置權限，請手動選地區'; },
+    { timeout: 10_000, maximumAge: 3_600_000 },
+  );
 }
 
 function taiwanNow() {
@@ -147,6 +212,7 @@ async function openMovie(movie) {
   elements.synopsis.classList.remove('expanded');
   elements.synopsisText.textContent = movie.synopsis ?? '';
   elements.showtimeFilters.hidden = true;
+  elements.regionNote.hidden = true;
   elements.theaterList.replaceChildren(element('p', { class: 'meta' }, movie.status === 'ended' ? '這部電影已經下檔了。' : '場次載入中…'));
   elements.dialog.showModal();
   const synopsisOverflows = elements.synopsisText.scrollHeight > elements.synopsisText.clientHeight;
@@ -173,6 +239,7 @@ function renderShowtimes() {
   const dates = [...new Set(state.showtimes.map((row) => row.date))];
   if (dates.length === 0) {
     elements.showtimeFilters.hidden = true;
+    elements.regionNote.hidden = true;
     elements.theaterList.replaceChildren(element('p', { class: 'meta' }, '目前查不到接下來的場次。'));
     return;
   }
@@ -194,6 +261,9 @@ function renderShowtimes() {
   );
   const activeRegion = regionsOnDate.includes(state.selectedRegion) ? state.selectedRegion : ALL_REGIONS;
   elements.regionSelect.value = activeRegion;
+  const selectedRegionHasNoShowtimes = state.selectedRegion !== ALL_REGIONS && activeRegion === ALL_REGIONS;
+  elements.regionNote.hidden = !selectedRegionHasNoShowtimes;
+  elements.regionNote.textContent = `${state.selectedRegion}這天沒有這部片的場次，先列出全部地區。`;
 
   const visibleRows = rowsOnDate.filter((row) => activeRegion === ALL_REGIONS || row.region === activeRegion);
   const rowsByTheater = Map.groupBy(visibleRows, (row) => row.theaterId);
@@ -219,6 +289,8 @@ async function loadCatalog() {
     timeZone: 'Asia/Taipei', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false,
   });
   elements.updated.textContent = `資料更新於 ${updatedAt}`;
+  elements.homeRegion.replaceChildren(...[ALL_REGIONS, ...state.catalog.regions].map((region) => element('option', { value: region }, region)));
+  elements.homeRegion.value = state.selectedRegion;
   renderGrid();
 }
 
@@ -226,11 +298,12 @@ for (const tab of elements.tabs) {
   tab.addEventListener('click', () => { state.status = tab.dataset.status; renderGrid(); });
 }
 elements.search.addEventListener('input', () => { state.query = elements.search.value; renderGrid(); });
-elements.regionSelect.addEventListener('change', () => {
-  state.selectedRegion = elements.regionSelect.value;
-  saveRegion(state.selectedRegion);
-  renderShowtimes();
+elements.regionSelect.addEventListener('change', () => setRegion(elements.regionSelect.value));
+elements.homeRegion.addEventListener('change', () => {
+  setRegion(elements.homeRegion.value);
+  elements.locateStatus.textContent = '';
 });
+elements.locateButton.addEventListener('click', locateUser);
 elements.synopsisToggle.addEventListener('click', () => {
   const expanded = elements.synopsis.classList.toggle('expanded');
   elements.synopsisToggle.textContent = expanded ? '收合' : '展開全文';
@@ -238,4 +311,5 @@ elements.synopsisToggle.addEventListener('click', () => {
 elements.dialogClose.addEventListener('click', () => elements.dialog.close());
 elements.dialog.addEventListener('click', (event) => { if (event.target === elements.dialog) elements.dialog.close(); });
 loadCatalog().catch(() => { elements.updated.textContent = '資料載入失敗，請稍後重新整理'; });
+if (savedRegion === null) locateUser();
 setInterval(() => loadCatalog().catch(() => {}), DATA_REFRESH_MINUTES * 60_000);

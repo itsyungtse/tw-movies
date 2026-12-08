@@ -75,6 +75,23 @@ a { color: var(--accent); }
 .tabs button[aria-selected="true"] { background: var(--accent-soft); color: var(--accent); }
 .count { font-weight: 400; font-size: 0.8rem; }
 
+.location { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+
+#home-region, #locate-button {
+  padding: 7px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+.locate-status { color: var(--muted); font-size: 0.8rem; }
+
+.region-note { margin: 0 0 4px; font-size: 0.85rem; }
+
 #search {
   flex: 1 1 180px;
   max-width: 280px;
@@ -248,5 +265,6 @@ dialog::backdrop { background: rgb(0 0 0 / 0.5); }
 @media (max-width: 520px) {
   .movie-grid { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 16px 12px; }
   .dialog-body { padding: 16px; }
+  #search { max-width: none; }
   .dialog-head img { width: 72px; }
 }

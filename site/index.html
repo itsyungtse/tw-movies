@@ -19,6 +19,11 @@
       <button role="tab" data-status="upcoming" aria-selected="false">即將上映 <span class="count"></span></button>
       <button role="tab" data-status="ended" aria-selected="false">剛下檔 <span class="count"></span></button>
     </div>
+    <div class="location">
+      <select id="home-region" aria-label="所在地區"></select>
+      <button type="button" id="locate-button">📍 定位</button>
+      <span class="locate-status" id="locate-status" role="status"></span>
+    </div>
     <input type="search" id="search" placeholder="搜尋片名" autocomplete="off">
   </nav>
 
@@ -46,6 +51,7 @@
         <div class="date-chips" id="date-chips"></div>
         <select id="region-select" aria-label="地區"></select>
       </div>
+      <p class="meta region-note" id="region-note" hidden></p>
       <div id="theater-list"></div>
     </div>
   </dialog>
