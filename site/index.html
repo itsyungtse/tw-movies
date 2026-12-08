@@ -2,35 +2,35 @@
 <html lang="zh-Hant-TW">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f6f5f2">
+  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#141312">
+  <meta name="color-scheme" content="light dark">
   <title>台灣電影時刻表</title>
   <meta name="description" content="台灣上映中、即將上映、剛下檔的電影與全台戲院場次">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <header class="page-header">
-    <h1>台灣電影時刻表</h1>
-    <p class="updated" id="updated">載入中…</p>
+  <header class="app-header">
+    <div class="title-row">
+      <div>
+        <h1>台灣電影時刻表</h1>
+        <p class="updated" id="updated">載入中…</p>
+      </div>
+      <div class="location">
+        <button type="button" class="icon-button" id="locate-button" aria-label="用目前位置選地區">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>
+        </button>
+        <select id="home-region" aria-label="所在地區"></select>
+      </div>
+    </div>
+    <p class="locate-status" id="locate-status" role="status"></p>
+    <input type="search" id="search" placeholder="搜尋片名" autocomplete="off" enterkeyhint="search">
   </header>
-
-  <nav class="toolbar">
-    <div class="tabs" role="tablist">
-      <button role="tab" data-status="now" aria-selected="true">上映中 <span class="count"></span></button>
-      <button role="tab" data-status="upcoming" aria-selected="false">即將上映 <span class="count"></span></button>
-      <button role="tab" data-status="ended" aria-selected="false">剛下檔 <span class="count"></span></button>
-      <button role="tab" data-status="lists" aria-selected="false">我的清單</button>
-    </div>
-    <div class="location">
-      <select id="home-region" aria-label="所在地區"></select>
-      <button type="button" id="locate-button">📍 定位</button>
-      <span class="locate-status" id="locate-status" role="status"></span>
-    </div>
-    <input type="search" id="search" placeholder="搜尋片名" autocomplete="off">
-  </nav>
 
   <main>
     <div class="list-bar" id="list-bar" hidden>
-      <div class="chips" id="list-chips"></div>
+      <div class="chips scroll-row" id="list-chips"></div>
       <div class="list-actions">
         <button type="button" id="rename-list">重新命名</button>
         <button type="button" id="delete-list">刪除清單</button>
@@ -38,39 +38,66 @@
     </div>
     <p class="empty" id="empty" hidden></p>
     <ul class="movie-grid" id="movie-grid"></ul>
+    <footer class="page-footer">
+      資料來源：<a href="https://www.atmovies.com.tw/" target="_blank" rel="noopener">開眼電影網</a>，每天早上 5 點、下午 5 點自動更新。場次以戲院公告為準。
+    </footer>
   </main>
 
+  <nav class="tab-bar" role="tablist">
+    <button role="tab" data-status="now" aria-selected="true">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9.5v5l4.5-2.5z"/></svg>
+      <span>上映中 <span class="count"></span></span>
+    </button>
+    <button role="tab" data-status="upcoming" aria-selected="false">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>
+      <span>即將上映 <span class="count"></span></span>
+    </button>
+    <button role="tab" data-status="ended" aria-selected="false">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+      <span>剛下檔 <span class="count"></span></span>
+    </button>
+    <button role="tab" data-status="lists" aria-selected="false">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4z"/></svg>
+      <span>我的清單</span>
+    </button>
+  </nav>
+
   <dialog id="movie-dialog">
-    <div class="dialog-body">
-      <button class="close" id="dialog-close" aria-label="關閉">×</button>
-      <div class="dialog-head">
-        <img id="dialog-poster" alt="">
-        <div>
-          <h2 id="dialog-title"></h2>
-          <p class="meta" id="dialog-meta"></p>
-          <a id="dialog-link" target="_blank" rel="noopener">開眼電影網介紹 ↗</a>
+    <button class="icon-button close" id="dialog-close" aria-label="關閉">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </button>
+    <div class="sheet-scroll" tabindex="-1" autofocus>
+      <div class="sheet-section">
+        <div class="dialog-head">
+          <img id="dialog-poster" alt="">
+          <div>
+            <h2 id="dialog-title"></h2>
+            <p class="meta" id="dialog-meta"></p>
+            <a id="dialog-link" target="_blank" rel="noopener">開眼電影網介紹 ↗</a>
+          </div>
+        </div>
+        <div class="list-picker">
+          <span class="meta">加入清單</span>
+          <div class="chips" id="list-picker"></div>
+        </div>
+        <div class="synopsis" id="synopsis">
+          <p class="synopsis-text" id="synopsis-text"></p>
+          <button class="synopsis-toggle" id="synopsis-toggle">展開全文</button>
         </div>
       </div>
-      <div class="synopsis" id="synopsis">
-        <p class="synopsis-text" id="synopsis-text"></p>
-        <button class="synopsis-toggle" id="synopsis-toggle">展開全文</button>
-      </div>
-      <div class="list-picker">
-        <span class="meta">加入清單</span>
-        <div class="chips" id="list-picker"></div>
-      </div>
       <div class="showtime-filters" id="showtime-filters">
-        <div class="chips" id="date-chips"></div>
-        <select id="region-select" aria-label="地區"></select>
+        <div class="chips scroll-row" id="date-chips"></div>
       </div>
-      <p class="meta region-note" id="region-note" hidden></p>
-      <div id="theater-list"></div>
+      <div class="sheet-section showtime-section">
+        <label class="region-row" id="region-row">
+          <span class="meta">地區</span>
+          <select id="region-select"></select>
+        </label>
+        <p class="meta region-note" id="region-note" hidden></p>
+        <div id="theater-list"></div>
+      </div>
     </div>
   </dialog>
-
-  <footer class="page-footer">
-    資料來源：<a href="https://www.atmovies.com.tw/" target="_blank" rel="noopener">開眼電影網</a>，每天早上 5 點、下午 5 點自動更新。場次以戲院公告為準。
-  </footer>
 
   <script src="app.js" type="module"></script>
 </body>

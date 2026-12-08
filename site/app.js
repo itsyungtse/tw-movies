@@ -32,6 +32,7 @@ const elements = {
   empty: document.getElementById('empty'),
   dialog: document.getElementById('movie-dialog'),
   dialogClose: document.getElementById('dialog-close'),
+  sheetScroll: document.querySelector('#movie-dialog .sheet-scroll'),
   dialogPoster: document.getElementById('dialog-poster'),
   dialogTitle: document.getElementById('dialog-title'),
   dialogMeta: document.getElementById('dialog-meta'),
@@ -40,6 +41,7 @@ const elements = {
   synopsisText: document.getElementById('synopsis-text'),
   synopsisToggle: document.getElementById('synopsis-toggle'),
   showtimeFilters: document.getElementById('showtime-filters'),
+  regionRow: document.getElementById('region-row'),
   dateChips: document.getElementById('date-chips'),
   regionSelect: document.getElementById('region-select'),
   regionNote: document.getElementById('region-note'),
@@ -230,8 +232,10 @@ function shortDate(isoDate) {
   return `${Number(month)}/${Number(day)}`;
 }
 
+const weekdayOf = (isoDate) => WEEKDAYS[new Date(`${isoDate}T00:00:00Z`).getUTCDay()];
+
 function dateWithWeekday(isoDate) {
-  return `${shortDate(isoDate)}（${WEEKDAYS[new Date(`${isoDate}T00:00:00Z`).getUTCDay()]}）`;
+  return `${shortDate(isoDate)}（${weekdayOf(isoDate)}）`;
 }
 
 function element(tag, attributes = {}, ...children) {
@@ -257,7 +261,14 @@ function movieSummary(movie) {
   else if (movie.releaseDate) parts.push(`${shortDate(movie.releaseDate)} 上映`);
   if (movie.runtimeMinutes) parts.push(`${movie.runtimeMinutes} 分鐘`);
   if (movie.status === 'now' && movie.theaterCount) parts.push(`${movie.theaterCount} 家戲院`);
-  return parts.join(' · ');
+  return parts;
+}
+
+function movieMetaNodes(movie) {
+  const summaryParts = movieSummary(movie).map((part) => element('span', { class: 'nowrap' }, part));
+  const summaryNodes = summaryParts.flatMap((part, index) => (index === 0 ? [part] : [' · ', part]));
+  const badge = ratingBadge(movie.rating);
+  return badge ? [badge, ' ', ...summaryNodes] : summaryNodes;
 }
 
 const sorters = {
@@ -290,7 +301,7 @@ function renderGrid() {
       element('button', { class: 'movie-card', onClick: () => openMovie(movie) },
         element('img', { src: movie.poster, alt: '', loading: 'lazy' }),
         element('h3', {}, movie.title),
-        element('p', { class: 'meta' }, ratingBadge(movie.rating), movie.rating ? ' ' : '', movieSummary(movie)),
+        element('p', { class: 'meta' }, movieMetaNodes(movie)),
       ),
     ),
   ));
@@ -310,17 +321,18 @@ async function openMovie(movie) {
   state.showtimes = [];
   elements.dialogPoster.src = movie.poster;
   elements.dialogTitle.textContent = movie.title;
-  elements.dialogMeta.replaceChildren(ratingBadge(movie.rating), movie.rating ? ' ' : '', movieSummary(movie));
+  elements.dialogMeta.replaceChildren(...movieMetaNodes(movie));
   elements.dialogLink.href = movie.url;
   elements.synopsis.hidden = !movie.synopsis;
   elements.synopsis.classList.remove('expanded');
   elements.synopsisText.textContent = movie.synopsis ?? '';
-  elements.showtimeFilters.hidden = true;
+  setShowtimeFiltersVisible(false);
   elements.regionNote.hidden = true;
   const hasEnded = movie.status === 'ended' || movie.status === 'gone';
   elements.theaterList.replaceChildren(element('p', { class: 'meta' }, hasEnded ? '這部電影已經下檔了。' : '場次載入中…'));
   renderListPicker();
   elements.dialog.showModal();
+  elements.sheetScroll.scrollTop = 0;
   const synopsisOverflows = elements.synopsisText.scrollHeight > elements.synopsisText.clientHeight;
   elements.synopsisToggle.hidden = !synopsisOverflows;
   elements.synopsisToggle.textContent = '展開全文';
@@ -340,22 +352,27 @@ async function openMovie(movie) {
   renderShowtimes();
 }
 
+function setShowtimeFiltersVisible(visible) {
+  elements.showtimeFilters.hidden = !visible;
+  elements.regionRow.hidden = !visible;
+}
+
 function renderShowtimes() {
   const now = taiwanNow();
   const dates = [...new Set(state.showtimes.map((row) => row.date))];
   if (dates.length === 0) {
-    elements.showtimeFilters.hidden = true;
+    setShowtimeFiltersVisible(false);
     elements.regionNote.hidden = true;
     elements.theaterList.replaceChildren(element('p', { class: 'meta' }, '目前查不到接下來的場次。'));
     return;
   }
 
-  elements.showtimeFilters.hidden = false;
+  setShowtimeFiltersVisible(true);
   elements.dateChips.replaceChildren(...dates.map((date) =>
     element('button', {
       'aria-pressed': String(date === state.selectedDate),
       onClick: () => { state.selectedDate = date; renderShowtimes(); },
-    }, date === now.date ? `今天 ${dateWithWeekday(date)}` : dateWithWeekday(date)),
+    }, date === now.date ? '今天' : `${shortDate(date)} ${weekdayOf(date)}`),
   ));
 
   const rowsOnDate = state.showtimes.filter((row) => row.date === state.selectedDate);
