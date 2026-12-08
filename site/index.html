@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>台灣電影時刻表</title>
+  <meta name="description" content="台灣上映中、即將上映、剛下檔的電影與全台戲院場次">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="page-header">
+    <h1>台灣電影時刻表</h1>
+    <p class="updated" id="updated">載入中…</p>
+  </header>
+
+  <nav class="toolbar">
+    <div class="tabs" role="tablist">
+      <button role="tab" data-status="now" aria-selected="true">上映中 <span class="count"></span></button>
+      <button role="tab" data-status="upcoming" aria-selected="false">即將上映 <span class="count"></span></button>
+      <button role="tab" data-status="ended" aria-selected="false">剛下檔 <span class="count"></span></button>
+    </div>
+    <input type="search" id="search" placeholder="搜尋片名" autocomplete="off">
+  </nav>
+
+  <main>
+    <p class="empty" id="empty" hidden></p>
+    <ul class="movie-grid" id="movie-grid"></ul>
+  </main>
+
+  <dialog id="movie-dialog">
+    <div class="dialog-body">
+      <button class="close" id="dialog-close" aria-label="關閉">×</button>
+      <div class="dialog-head">
+        <img id="dialog-poster" alt="">
+        <div>
+          <h2 id="dialog-title"></h2>
+          <p class="meta" id="dialog-meta"></p>
+          <a id="dialog-link" target="_blank" rel="noopener">開眼電影網介紹 ↗</a>
+        </div>
+      </div>
+      <div class="showtime-filters" id="showtime-filters">
+        <div class="date-chips" id="date-chips"></div>
+        <select id="region-select" aria-label="地區"></select>
+      </div>
+      <div id="theater-list"></div>
+    </div>
+  </dialog>
+
+  <footer class="page-footer">
+    資料來源：<a href="https://www.atmovies.com.tw/" target="_blank" rel="noopener">開眼電影網</a>，每小時自動更新。場次以戲院公告為準。
+  </footer>
+
+  <script src="app.js" type="module"></script>
+</body>
+</html>
