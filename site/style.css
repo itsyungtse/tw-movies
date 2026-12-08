@@ -38,7 +38,7 @@ html {
 
 body {
   margin: 0;
-  padding-bottom: calc(var(--tab-bar-height) + env(safe-area-inset-bottom, 0px));
+  padding-bottom: var(--tab-bar-height);
   background: var(--bg);
   color: var(--text);
   font-family: system-ui, -apple-system, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
@@ -76,7 +76,7 @@ svg {
 .app-header {
   max-width: 960px;
   margin: 0 auto;
-  padding: calc(14px + env(safe-area-inset-top, 0px)) 16px 12px;
+  padding: 14px 16px 12px;
 }
 
 .title-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
@@ -179,7 +179,8 @@ main {
 }
 
 .movie-card h3 { margin: 8px 0 2px; font-size: 0.95rem; line-height: 1.35; }
-.movie-card .meta { font-size: 0.8rem; line-height: 1.6; }
+.movie-card .meta { font-size: 0.8rem; line-height: 1.7; }
+.meta-line { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 .meta { margin: 0; color: var(--muted); }
 
@@ -254,7 +255,7 @@ main {
   z-index: 10;
   display: grid;
   grid-template-columns: repeat(4, 1fr);
-  padding: 0 max(8px, env(safe-area-inset-left, 0px)) env(safe-area-inset-bottom, 0px) max(8px, env(safe-area-inset-right, 0px));
+  padding: 0 8px;
   background: color-mix(in srgb, var(--bg) 88%, transparent);
   -webkit-backdrop-filter: blur(16px);
   backdrop-filter: blur(16px);
@@ -290,7 +291,7 @@ dialog {
   inset: auto 0 0 0;
   width: 100%;
   max-width: 100%;
-  height: calc(100dvh - env(safe-area-inset-top, 0px) - 16px);
+  height: calc(100dvh - 16px);
   max-height: none;
   margin: 0;
   padding: 0;
@@ -329,7 +330,7 @@ dialog[open]::backdrop { animation: fade-in 240ms ease-out; }
   max-height: inherit;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+  padding-bottom: 24px;
 }
 
 @media (min-width: 760px) {

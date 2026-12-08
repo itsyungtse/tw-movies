@@ -3,6 +3,7 @@ const WEEKDAYS = ['日', '一', '二', '三', '四', '五', '六'];
 const ALL_REGIONS = '全部地區';
 const DATA_REFRESH_MINUTES = 10;
 const MAX_DEGREES_FROM_NEAREST_REGION = 1;
+const LOCATE_SUCCESS_MESSAGE_SECONDS = 4;
 const REGION_CENTERS = {
   基隆: [25.128, 121.741],
   台北: [25.045, 121.515],
@@ -204,6 +205,7 @@ function locateUser() {
       }
       setRegion(region);
       elements.locateStatus.textContent = `已依你的位置設為${region}`;
+      setTimeout(() => { elements.locateStatus.textContent = ''; }, LOCATE_SUCCESS_MESSAGE_SECONDS * 1000);
     },
     () => { elements.locateStatus.textContent = '沒有取得位置權限，請手動選地區'; },
     { timeout: 10_000, maximumAge: 3_600_000 },
@@ -253,22 +255,35 @@ function ratingBadge(rating) {
   return RATING_LABELS[rating] ? element('span', { class: `rating rating-${rating}` }, RATING_LABELS[rating]) : null;
 }
 
-function movieSummary(movie) {
-  const parts = [];
-  if (movie.status === 'upcoming') parts.push(`${dateWithWeekday(movie.releaseDate)}上映`);
-  else if (movie.status === 'ended') parts.push(`${shortDate(movie.endedOn)} 下檔`);
-  else if (movie.status === 'gone') parts.push('已下檔');
-  else if (movie.releaseDate) parts.push(`${shortDate(movie.releaseDate)} 上映`);
-  if (movie.runtimeMinutes) parts.push(`${movie.runtimeMinutes} 分鐘`);
-  if (movie.status === 'now' && movie.theaterCount) parts.push(`${movie.theaterCount} 家戲院`);
-  return parts;
+function timingLabel(movie) {
+  if (movie.status === 'upcoming') return `${dateWithWeekday(movie.releaseDate)}上映`;
+  if (movie.status === 'ended') return `${shortDate(movie.endedOn)} 下檔`;
+  if (movie.status === 'gone') return '已下檔';
+  return movie.releaseDate ? `${shortDate(movie.releaseDate)} 上映` : null;
 }
 
+const runtimeLabel = (movie) => (movie.runtimeMinutes ? `${movie.runtimeMinutes} 分鐘` : null);
+const theaterCountLabel = (movie) => (movie.status === 'now' && movie.theaterCount ? `${movie.theaterCount} 家戲院` : null);
+const joinWithDots = (labels) => labels.filter(Boolean).join(' · ');
+
 function movieMetaNodes(movie) {
-  const summaryParts = movieSummary(movie).map((part) => element('span', { class: 'nowrap' }, part));
+  const summaryParts = [timingLabel(movie), runtimeLabel(movie), theaterCountLabel(movie)]
+    .filter(Boolean)
+    .map((label) => element('span', { class: 'nowrap' }, label));
   const summaryNodes = summaryParts.flatMap((part, index) => (index === 0 ? [part] : [' · ', part]));
   const badge = ratingBadge(movie.rating);
   return badge ? [badge, ' ', ...summaryNodes] : summaryNodes;
+}
+
+function movieCardMeta(movie) {
+  const badge = ratingBadge(movie.rating);
+  const runtime = runtimeLabel(movie);
+  const firstLine = [badge, badge && runtime ? ' ' : null, runtime].filter(Boolean);
+  const secondLine = joinWithDots([timingLabel(movie), theaterCountLabel(movie)]);
+  return [
+    firstLine.length > 0 ? element('span', { class: 'meta-line' }, firstLine) : null,
+    secondLine ? element('span', { class: 'meta-line' }, secondLine) : null,
+  ];
 }
 
 const sorters = {
@@ -301,7 +316,7 @@ function renderGrid() {
       element('button', { class: 'movie-card', onClick: () => openMovie(movie) },
         element('img', { src: movie.poster, alt: '', loading: 'lazy' }),
         element('h3', {}, movie.title),
-        element('p', { class: 'meta' }, movieMetaNodes(movie)),
+        element('p', { class: 'meta' }, movieCardMeta(movie)),
       ),
     ),
   ));
