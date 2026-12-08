@@ -47,9 +47,15 @@ const elements = {
   homeRegion: document.getElementById('home-region'),
   locateButton: document.getElementById('locate-button'),
   locateStatus: document.getElementById('locate-status'),
+  listBar: document.getElementById('list-bar'),
+  listChips: document.getElementById('list-chips'),
+  renameListButton: document.getElementById('rename-list'),
+  deleteListButton: document.getElementById('delete-list'),
+  listPicker: document.getElementById('list-picker'),
 };
 
 const savedRegion = readSavedRegion();
+const favoriteLists = readFavoriteLists();
 
 const state = {
   catalog: null,
@@ -59,7 +65,96 @@ const state = {
   showtimes: [],
   selectedDate: null,
   selectedRegion: savedRegion ?? ALL_REGIONS,
+  favoriteLists,
+  activeListId: favoriteLists[0].id,
 };
+
+function readFavoriteLists() {
+  try {
+    const storedLists = JSON.parse(localStorage.getItem('favoriteLists'));
+    if (Array.isArray(storedLists) && storedLists.length > 0) return storedLists;
+  } catch {}
+  return [{ id: crypto.randomUUID(), name: '想看', movies: [] }];
+}
+
+function saveFavoriteLists() {
+  try {
+    localStorage.setItem('favoriteLists', JSON.stringify(state.favoriteLists));
+  } catch {}
+}
+
+const activeList = () => state.favoriteLists.find((list) => list.id === state.activeListId);
+
+function askListName(currentName = '') {
+  const name = prompt('清單名稱', currentName)?.trim();
+  return name || null;
+}
+
+function createList() {
+  const name = askListName();
+  if (!name) return null;
+  const list = { id: crypto.randomUUID(), name, movies: [] };
+  state.favoriteLists.push(list);
+  saveFavoriteLists();
+  return list;
+}
+
+function toggleMovieInList(list, movie) {
+  const alreadyInList = list.movies.some((saved) => saved.id === movie.id);
+  list.movies = alreadyInList
+    ? list.movies.filter((saved) => saved.id !== movie.id)
+    : [{ id: movie.id, title: movie.title, poster: movie.poster, url: movie.url }, ...list.movies];
+  saveFavoriteLists();
+}
+
+function renderListPicker() {
+  const movie = state.openMovie;
+  elements.listPicker.replaceChildren(
+    ...state.favoriteLists.map((list) => {
+      const inList = list.movies.some((saved) => saved.id === movie.id);
+      return element('button', {
+        'aria-pressed': String(inList),
+        onClick: () => { toggleMovieInList(list, movie); renderListPicker(); renderGrid(); },
+      }, `${inList ? '✓ ' : ''}${list.name}`);
+    }),
+    element('button', {
+      onClick: () => {
+        const list = createList();
+        if (!list) return;
+        toggleMovieInList(list, movie);
+        renderListPicker();
+        renderGrid();
+      },
+    }, '＋ 新清單'),
+  );
+}
+
+function renderListBar() {
+  elements.listChips.replaceChildren(
+    ...state.favoriteLists.map((list) =>
+      element('button', {
+        'aria-pressed': String(list.id === state.activeListId),
+        onClick: () => { state.activeListId = list.id; renderGrid(); },
+      }, `${list.name}（${list.movies.length}）`),
+    ),
+    element('button', {
+      onClick: () => {
+        const list = createList();
+        if (!list) return;
+        state.activeListId = list.id;
+        renderGrid();
+      },
+    }, '＋ 新清單'),
+  );
+  elements.deleteListButton.disabled = state.favoriteLists.length === 1;
+}
+
+function moviesInActiveList() {
+  const catalogMovies = new Map(state.catalog.movies.map((movie) => [movie.id, movie]));
+  return activeList().movies.map((saved) =>
+    catalogMovies.get(saved.id) ?? { ...saved, status: 'gone', showtimeDates: [], synopsis: '' },
+  );
+}
 
 function readSavedRegion() {
   try {
@@ -158,6 +253,7 @@ function movieSummary(movie) {
   const parts = [];
   if (movie.status === 'upcoming') parts.push(`${dateWithWeekday(movie.releaseDate)}上映`);
   else if (movie.status === 'ended') parts.push(`${shortDate(movie.endedOn)} 下檔`);
+  else if (movie.status === 'gone') parts.push('已下檔');
   else if (movie.releaseDate) parts.push(`${shortDate(movie.releaseDate)} 上映`);
   if (movie.runtimeMinutes) parts.push(`${movie.runtimeMinutes} 分鐘`);
   if (movie.status === 'now' && movie.theaterCount) parts.push(`${movie.theaterCount} 家戲院`);
@@ -175,13 +271,19 @@ function renderGrid() {
   for (const tab of elements.tabs) {
     const status = tab.dataset.status;
     tab.setAttribute('aria-selected', String(status === state.status));
-    tab.querySelector('.count').textContent = movies.filter((movie) => movie.status === status).length;
+    const count = tab.querySelector('.count');
+    if (count) count.textContent = movies.filter((movie) => movie.status === status).length;
   }
 
+  const showingLists = state.status === 'lists';
+  elements.listBar.hidden = !showingLists;
+  if (showingLists) renderListBar();
+
   const query = state.query.trim().toLowerCase();
-  const visibleMovies = movies
-    .filter((movie) => movie.status === state.status && movie.title.toLowerCase().includes(query))
-    .sort(sorters[state.status]);
+  const tabMovies = showingLists
+    ? moviesInActiveList()
+    : movies.filter((movie) => movie.status === state.status).sort(sorters[state.status]);
+  const visibleMovies = tabMovies.filter((movie) => movie.title.toLowerCase().includes(query));
 
   elements.grid.replaceChildren(...visibleMovies.map((movie) =>
     element('li', {},
@@ -198,7 +300,9 @@ function renderGrid() {
     ? '找不到符合的片名'
     : state.status === 'ended'
       ? '目前還沒有剛下檔的電影。系統從開始運作那天起記錄，有電影下檔後就會出現在這裡。'
-      : '目前沒有資料';
+      : showingLists
+        ? '這個清單還沒有電影。點開任何一部電影，就能把它加進清單。'
+        : '目前沒有資料';
 }
 
 async function openMovie(movie) {
@@ -213,7 +317,9 @@ async function openMovie(movie) {
   elements.synopsisText.textContent = movie.synopsis ?? '';
   elements.showtimeFilters.hidden = true;
   elements.regionNote.hidden = true;
-  elements.theaterList.replaceChildren(element('p', { class: 'meta' }, movie.status === 'ended' ? '這部電影已經下檔了。' : '場次載入中…'));
+  const hasEnded = movie.status === 'ended' || movie.status === 'gone';
+  elements.theaterList.replaceChildren(element('p', { class: 'meta' }, hasEnded ? '這部電影已經下檔了。' : '場次載入中…'));
+  renderListPicker();
   elements.dialog.showModal();
   const synopsisOverflows = elements.synopsisText.scrollHeight > elements.synopsisText.clientHeight;
   elements.synopsisToggle.hidden = !synopsisOverflows;
@@ -304,6 +410,21 @@ elements.homeRegion.addEventListener('change', () => {
   elements.locateStatus.textContent = '';
 });
 elements.locateButton.addEventListener('click', locateUser);
+elements.renameListButton.addEventListener('click', () => {
+  const name = askListName(activeList().name);
+  if (!name) return;
+  activeList().name = name;
+  saveFavoriteLists();
+  renderGrid();
+});
+elements.deleteListButton.addEventListener('click', () => {
+  const list = activeList();
+  if (!confirm(`刪除「${list.name}」？裡面的 ${list.movies.length} 部電影會一起從這個清單移除。`)) return;
+  state.favoriteLists = state.favoriteLists.filter((candidate) => candidate.id !== list.id);
+  state.activeListId = state.favoriteLists[0].id;
+  saveFavoriteLists();
+  renderGrid();
+});
 elements.synopsisToggle.addEventListener('click', () => {
   const expanded = elements.synopsis.classList.toggle('expanded');
   elements.synopsisToggle.textContent = expanded ? '收合' : '展開全文';

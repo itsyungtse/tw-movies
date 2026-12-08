@@ -18,6 +18,7 @@
       <button role="tab" data-status="now" aria-selected="true">上映中 <span class="count"></span></button>
       <button role="tab" data-status="upcoming" aria-selected="false">即將上映 <span class="count"></span></button>
       <button role="tab" data-status="ended" aria-selected="false">剛下檔 <span class="count"></span></button>
+      <button role="tab" data-status="lists" aria-selected="false">我的清單</button>
     </div>
     <div class="location">
       <select id="home-region" aria-label="所在地區"></select>
@@ -28,6 +29,13 @@
   </nav>
 
   <main>
+    <div class="list-bar" id="list-bar" hidden>
+      <div class="chips" id="list-chips"></div>
+      <div class="list-actions">
+        <button type="button" id="rename-list">重新命名</button>
+        <button type="button" id="delete-list">刪除清單</button>
+      </div>
+    </div>
     <p class="empty" id="empty" hidden></p>
     <ul class="movie-grid" id="movie-grid"></ul>
   </main>
@@ -47,8 +55,12 @@
         <p class="synopsis-text" id="synopsis-text"></p>
         <button class="synopsis-toggle" id="synopsis-toggle">展開全文</button>
       </div>
+      <div class="list-picker">
+        <span class="meta">加入清單</span>
+        <div class="chips" id="list-picker"></div>
+      </div>
       <div class="showtime-filters" id="showtime-filters">
-        <div class="date-chips" id="date-chips"></div>
+        <div class="chips" id="date-chips"></div>
         <select id="region-select" aria-label="地區"></select>
       </div>
       <p class="meta region-note" id="region-note" hidden></p>

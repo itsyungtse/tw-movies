@@ -59,7 +59,7 @@ a { color: var(--accent); }
   border-bottom: 1px solid var(--line);
 }
 
-.tabs { display: flex; gap: 4px; }
+.tabs { display: flex; gap: 4px; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
 
 .tabs button {
   border: 0;
@@ -69,6 +69,7 @@ a { color: var(--accent); }
   color: var(--muted);
   font: inherit;
   font-weight: 600;
+  white-space: nowrap;
   cursor: pointer;
 }
 
@@ -193,6 +194,22 @@ dialog::backdrop { background: rgb(0 0 0 / 0.5); }
 .dialog-head h2 { margin: 0 0 4px; font-size: 1.3rem; }
 .dialog-head .meta { margin-bottom: 8px; }
 
+.list-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 20px;
+}
+.list-bar[hidden] { display: none; }
+.list-actions { display: flex; gap: 6px; }
+.list-actions button { color: var(--muted); }
+.list-actions button:disabled { opacity: 0.4; cursor: default; }
+
+.list-picker { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 16px; }
+.list-picker .meta { font-size: 0.85rem; }
+
 .synopsis { margin-top: 16px; }
 .synopsis[hidden] { display: none; }
 
@@ -230,9 +247,9 @@ dialog::backdrop { background: rgb(0 0 0 / 0.5); }
   margin: 20px 0 8px;
 }
 
-.date-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
 
-.date-chips button, #region-select {
+.chips button, .list-actions button, #region-select {
   padding: 6px 12px;
   border: 1px solid var(--line);
   border-radius: 999px;
@@ -243,7 +260,7 @@ dialog::backdrop { background: rgb(0 0 0 / 0.5); }
   cursor: pointer;
 }
 
-.date-chips button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.chips button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); font-weight: 600; }
 
 .theater { padding: 12px 0; border-top: 1px solid var(--line); }
 .theater h4 { margin: 0 0 6px; font-size: 0.95rem; }
@@ -266,5 +283,6 @@ dialog::backdrop { background: rgb(0 0 0 / 0.5); }
   .movie-grid { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 16px 12px; }
   .dialog-body { padding: 16px; }
   #search { max-width: none; }
+  .tabs button { padding: 8px 10px; }
   .dialog-head img { width: 72px; }
 }
