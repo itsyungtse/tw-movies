@@ -176,6 +176,34 @@ dialog::backdrop { background: rgb(0 0 0 / 0.5); }
 .dialog-head h2 { margin: 0 0 4px; font-size: 1.3rem; }
 .dialog-head .meta { margin-bottom: 8px; }
 
+.synopsis { margin-top: 16px; }
+.synopsis[hidden] { display: none; }
+
+.synopsis-text {
+  margin: 0;
+  white-space: pre-line;
+  font-size: 0.925rem;
+  line-height: 1.7;
+}
+
+.synopsis:not(.expanded) .synopsis-text {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  overflow: hidden;
+}
+
+.synopsis-toggle {
+  margin-top: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
 .showtime-filters {
   display: flex;
   flex-wrap: wrap;

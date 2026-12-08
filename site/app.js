@@ -15,6 +15,9 @@ const elements = {
   dialogTitle: document.getElementById('dialog-title'),
   dialogMeta: document.getElementById('dialog-meta'),
   dialogLink: document.getElementById('dialog-link'),
+  synopsis: document.getElementById('synopsis'),
+  synopsisText: document.getElementById('synopsis-text'),
+  synopsisToggle: document.getElementById('synopsis-toggle'),
   showtimeFilters: document.getElementById('showtime-filters'),
   dateChips: document.getElementById('date-chips'),
   regionSelect: document.getElementById('region-select'),
@@ -52,6 +55,14 @@ function taiwanNow() {
     }).formatToParts(new Date()).map(({ type, value }) => [type, value]),
   );
   return { date: `${parts.year}-${parts.month}-${parts.day}`, time: `${parts.hour}:${parts.minute}` };
+}
+
+const LATE_NIGHT_CUTOFF_HOUR = 5;
+
+function minutesIntoShowDay(time) {
+  const [hour, minute] = time.split(':').map(Number);
+  const showDayHour = hour < LATE_NIGHT_CUTOFF_HOUR ? hour + 24 : hour;
+  return showDayHour * 60 + minute;
 }
 
 function shortDate(isoDate) {
@@ -132,9 +143,15 @@ async function openMovie(movie) {
   elements.dialogTitle.textContent = movie.title;
   elements.dialogMeta.replaceChildren(ratingBadge(movie.rating), movie.rating ? ' ' : '', movieSummary(movie));
   elements.dialogLink.href = movie.url;
+  elements.synopsis.hidden = !movie.synopsis;
+  elements.synopsis.classList.remove('expanded');
+  elements.synopsisText.textContent = movie.synopsis ?? '';
   elements.showtimeFilters.hidden = true;
   elements.theaterList.replaceChildren(element('p', { class: 'meta' }, movie.status === 'ended' ? '這部電影已經下檔了。' : '場次載入中…'));
   elements.dialog.showModal();
+  const synopsisOverflows = elements.synopsisText.scrollHeight > elements.synopsisText.clientHeight;
+  elements.synopsisToggle.hidden = !synopsisOverflows;
+  elements.synopsisToggle.textContent = '展開全文';
 
   if (movie.showtimeDates.length === 0) {
     if (movie.status === 'upcoming') elements.theaterList.replaceChildren(element('p', { class: 'meta' }, '戲院還沒公布場次，通常上映前幾天才會開放。'));
@@ -188,7 +205,7 @@ function renderShowtimes() {
       theaterRows.map((row) =>
         element('div', { class: 'version-row' },
           row.version ? element('span', { class: 'version-label' }, row.version) : null,
-          row.times.map((time) => element('span', { class: isToday && time < now.time ? 'time past' : 'time' }, time)),
+          row.times.map((time) => element('span', { class: isToday && minutesIntoShowDay(time) < minutesIntoShowDay(now.time) ? 'time past' : 'time' }, time)),
         ),
       ),
     ),
@@ -213,6 +230,10 @@ elements.regionSelect.addEventListener('change', () => {
   state.selectedRegion = elements.regionSelect.value;
   saveRegion(state.selectedRegion);
   renderShowtimes();
+});
+elements.synopsisToggle.addEventListener('click', () => {
+  const expanded = elements.synopsis.classList.toggle('expanded');
+  elements.synopsisToggle.textContent = expanded ? '收合' : '展開全文';
 });
 elements.dialogClose.addEventListener('click', () => elements.dialog.close());
 elements.dialog.addEventListener('click', (event) => { if (event.target === elements.dialog) elements.dialog.close(); });

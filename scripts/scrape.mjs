@@ -4,6 +4,7 @@ const ATMOVIES = 'https://www.atmovies.com.tw';
 const SITE_DATA_DIR = new URL('../site/data/', import.meta.url);
 const SHOWTIMES_DIR = new URL('showtimes/', SITE_DATA_DIR);
 const HISTORY_FILE = new URL('../data/history.json', import.meta.url);
+const SYNOPSES_FILE = new URL('../data/synopses.json', import.meta.url);
 const ENDED_VISIBLE_DAYS = 30;
 const PARALLEL_REQUESTS = 4;
 const MAX_FAILED_THEATER_RATIO = 0.2;
@@ -42,6 +43,10 @@ function plainText(html) {
   return html
     .replace(/<[^>]+>/g, '')
     .replace(/&nbsp;/g, ' ')
+    .replace(/&quot;/g, '"')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&#(\d+);/g, (_, codePoint) => String.fromCodePoint(Number(codePoint)))
     .replace(/&amp;/g, '&')
     .replace(/\s+/g, ' ')
     .trim();
@@ -162,12 +167,43 @@ async function scrapeAllShowtimes() {
   return { regions, showings: showingsPerTheater.flat() };
 }
 
-async function readHistory() {
+async function readJsonFile(fileUrl, fallback) {
   try {
-    return JSON.parse(await readFile(HISTORY_FILE, 'utf8'));
+    return JSON.parse(await readFile(fileUrl, 'utf8'));
   } catch {
-    return { movies: {} };
+    return fallback;
   }
+}
+
+function parseSynopsis(html) {
+  const heading = '劇情簡介';
+  const start = html.indexOf(heading);
+  const end = html.indexOf('<!-- Story info end -->', start);
+  if (start < 0 || end < 0) return '';
+  return html
+    .slice(start + heading.length, end)
+    .replace(/<!--[\s\S]*?-->/g, '')
+    .split(/<br\s*\/?>/i)
+    .map(plainText)
+    .filter(Boolean)
+    .join('\n\n');
+}
+
+async function attachSynopses(movies) {
+  const cachedSynopses = await readJsonFile(SYNOPSES_FILE, {});
+  const synopses = Object.fromEntries(movies.filter((movie) => cachedSynopses[movie.id]).map((movie) => [movie.id, cachedSynopses[movie.id]]));
+  const moviesWithoutSynopsis = movies.filter((movie) => !synopses[movie.id]);
+  await mapInParallel(moviesWithoutSynopsis, async (movie) => {
+    try {
+      const synopsis = parseSynopsis(await fetchPage(`/movie/${movie.id}/`));
+      if (synopsis) synopses[movie.id] = synopsis;
+    } catch (error) {
+      console.warn(`Synopsis failed for ${movie.title}: ${error.message}`);
+    }
+  });
+  console.log(`Fetched ${moviesWithoutSynopsis.length} movie pages for synopses`);
+  for (const movie of movies) movie.synopsis = synopses[movie.id] ?? '';
+  await writeFile(SYNOPSES_FILE, JSON.stringify(synopses, null, 2) + '\n');
 }
 
 function daysBetween(fromDate, toDate) {
@@ -272,14 +308,15 @@ if (nowShowing.length === 0) throw new Error('Now-showing list came back empty, 
 console.log(`Now showing: ${nowShowing.length}, upcoming: ${upcoming.length}`);
 
 const { regions, showings } = await scrapeAllShowtimes();
-const history = await readHistory();
+const history = await readJsonFile(HISTORY_FILE, { movies: {} });
 const movies = buildMovies({ nowShowing, upcoming, showings, history });
+await mkdir(new URL('.', HISTORY_FILE), { recursive: true });
+await attachSynopses(movies);
 
 await writeShowtimeFiles(showings, regions);
 await writeFile(
   new URL('movies.json', SITE_DATA_DIR),
   JSON.stringify({ updatedAt: new Date().toISOString(), today: taiwanToday, regions: regions.map((region) => region.name), movies }),
 );
-await mkdir(new URL('.', HISTORY_FILE), { recursive: true });
 await writeFile(HISTORY_FILE, JSON.stringify(history, null, 2) + '\n');
 console.log(`Wrote ${movies.length} movies and ${showings.length} showtime rows`);

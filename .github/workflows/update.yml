@@ -2,7 +2,7 @@ name: Update showtimes and deploy
 
 on:
   schedule:
-    - cron: '17 * * * *'
+    - cron: '17 9,21 * * *' # 05:17 and 17:17 Taiwan time
   workflow_dispatch:
   push:
     branches: [main]
@@ -25,13 +25,13 @@ jobs:
         with:
           node-version: 22
       - run: node scripts/scrape.mjs
-      - name: Save movie history for the recently-ended list
+      - name: Save movie history and synopsis cache
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/history.json
+          git add data/
           if ! git diff --cached --quiet; then
-            git commit -m "chore: update movie history"
+            git commit -m "chore: update movie history and synopses"
             git pull --rebase
             git push
           fi
